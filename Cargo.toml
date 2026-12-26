@@ -28,6 +28,14 @@ prost-build = "0.14.6"
 protox = "0.10.0"
 slint-build = "1.19.1"
 
+# Makes the program smaller, and leaves out the names of functions. The source code is public,
+# so the protection of the vault must never depend on hiding how the program works.
+[profile.release]
+debug = false
+strip = true
+lto = true
+codegen-units = 1
+
 # Without optimization, processing one password takes many seconds.
 [profile.dev.package]
 argon2.opt-level = 3
