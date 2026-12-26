@@ -1,0 +1,29 @@
+import { Palette } from "std-widgets.slint";
+
+// All colors that the widgets of Slint do not already define.
+export global Theme {
+    property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    out property <color> page: dark ? #17191e : #ffffff;
+    out property <color> sidebar: dark ? #111317 : #eff3fa;
+    out property <color> card: dark ? #1f2229 : #f6f8fc;
+    out property <color> dialog: dark ? #23272f : #fafbfe;
+    out property <color> line: dark ? #2d323c : #dfe5ef;
+    out property <color> shadow: dark ? #00000066 : #1b2a4e26;
+
+    out property <brush> text: Palette.foreground;
+    out property <brush> text-secondary: Palette.foreground.with-alpha(62%);
+    out property <brush> accent: Palette.accent-background;
+    out property <brush> accent-soft: Palette.accent-background.with-alpha(dark ? 20% : 12%);
+    out property <brush> hover: Palette.foreground.with-alpha(6%);
+    out property <color> danger: dark ? #ff9b94 : #b3261e;
+
+    // Messages stand out by using the opposite of the page color.
+    out property <color> toast: dark ? #e8ecf4 : #262b36;
+    out property <color> toast-text: dark ? #1b1e24 : #ffffff;
+
+    // Entries are easier to tell apart when each one has its own color.
+    out property <[color]> tints: [
+        #4f73f0, #8458e8, #cc3f86, #d15a34, #a87404, #2b8f5a, #0c8593, #5f6f86,
+    ];
+}

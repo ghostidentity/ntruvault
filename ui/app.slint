@@ -1,0 +1,254 @@
+import { AddKeyFileDialog, BackupDialog, ChangePasswordDialog, DeleteDialog, GenerateDialog, UnsavedDialog } from "dialogs.slint";
+import { Details, Editor, EmptyEditor } from "editor.slint";
+import { Row, Sidebar } from "sidebar.slint";
+import { StartScreen } from "start.slint";
+import { Theme } from "theme.slint";
+import { Entries, Toast } from "widgets.slint";
+
+export { Details, Entries, Row }
+
+export enum Screen { create, unlock, vault }
+
+enum Dialog { none, unsaved, delete, generate, change-password, add-key-file, backup }
+
+// What the user wanted to do when the program asked about unsaved changes.
+enum Action { select, new, lock, close }
+
+export component AppWindow inherits Window {
+    title: "NTRU+ Vault";
+    icon: @image-url("images/logo.svg");
+    background: Theme.page;
+    preferred-width: 1000px;
+    preferred-height: 680px;
+    min-width: 820px;
+    min-height: 580px;
+
+    in property <Screen> screen;
+    in property <string> vault-path;
+    // Whether the vault on disk needs a key file, and whether the unlocked vault has one.
+    in property <bool> needs-key-file;
+    in property <bool> has-key-file;
+    in-out property <string> key-path;
+    // Set while a password is processed, which is slow on purpose.
+    in property <bool> busy;
+    in-out property <string> error;
+    // A message that disappears after a few seconds.
+    in-out property <string> status;
+
+    in property <[Row]> rows;
+    in property <int> entry-count;
+    in-out property <string> search;
+    // The entry in the editor: its index, or -1 for a new one.
+    in property <int> selected: -1;
+    in property <bool> editing;
+    in-out property <Details> details;
+    // `details` as they are in the vault.
+    in property <Details> saved-details;
+    out property <bool> dirty: root.editing && root.details != root.saved-details;
+
+    callback create(string, string);
+    callback unlock(string);
+    callback lock();
+    callback quit();
+    callback select(int);
+    callback new();
+    callback save() -> bool;
+    callback delete();
+    callback search-changed();
+    callback copy-username();
+    callback copy-password();
+    callback generate(int, bool) -> string;
+    callback change-password(string, string, string);
+    callback add-key-file(string);
+    callback choose-key-file(bool);
+    callback activity();
+
+    public function request-close() {
+        root.request(Action.close, 0);
+    }
+
+    public function close-dialog() {
+        root.dialog = Dialog.none;
+    }
+
+    public function remind-of-backup(replaced: bool) {
+        root.key-file-replaced = replaced;
+        root.dialog = Dialog.backup;
+    }
+
+    property <Dialog> dialog;
+    property <bool> key-file-replaced;
+    // Hidden again as soon as another entry is opened.
+    property <bool> password-shown;
+    // A new message is shown for the full time.
+    changed status => { status-timer.restart(); }
+    changed selected => { root.password-shown = false; }
+    changed editing => { root.password-shown = false; }
+    property <Action> pending;
+    property <int> pending-index;
+
+    function perform(action: Action, index: int) {
+        if (action == Action.select) {
+            root.select(index);
+        } else if (action == Action.new) {
+            root.new();
+        } else if (action == Action.lock) {
+            root.lock();
+        } else {
+            root.quit();
+        }
+    }
+
+    // Asks first if there are unsaved changes.
+    function request(action: Action, index: int) {
+        root.activity();
+        if (root.dirty) {
+            root.pending = action;
+            root.pending-index = index;
+            root.dialog = Dialog.unsaved;
+        } else {
+            root.perform(action, index);
+        }
+    }
+
+    // Any key counts as activity, so that the vault does not lock while someone is typing.
+    FocusScope {
+        capture-key-pressed(event) => {
+            root.activity();
+            if (event.text == Key.Escape && root.dialog != Dialog.none && !root.busy) {
+                root.dialog = Dialog.none;
+                return accept;
+            }
+            if (event.modifiers.control && event.text == "s" && root.dirty && root.dialog == Dialog.none) {
+                root.save();
+                return accept;
+            }
+            reject
+        }
+
+        if root.screen != Screen.vault: StartScreen {
+            creating: root.screen == Screen.create;
+            busy: root.busy;
+            error: root.error;
+            vault-path: root.vault-path;
+            needs-key-file: root.needs-key-file;
+            key-path <=> root.key-path;
+            choose-key-file(new) => { root.choose-key-file(new); }
+            create(password, repeated) => { root.create(password, repeated); }
+            unlock(password) => { root.unlock(password); }
+        }
+
+        if root.screen == Screen.vault: HorizontalLayout {
+            Sidebar {
+                width: 288px;
+                rows: root.rows;
+                entry-count: root.entry-count;
+                search <=> root.search;
+                selected: root.editing ? root.selected : -1;
+                search-changed => { root.search-changed(); }
+                select(index) => { root.request(Action.select, index); }
+                new => { root.request(Action.new, 0); }
+                has-key-file: root.has-key-file;
+                change-password => {
+                    root.error = "";
+                    root.dialog = Dialog.change-password;
+                }
+                add-key-file => {
+                    root.error = "";
+                    root.key-path = "";
+                    root.dialog = Dialog.add-key-file;
+                }
+                lock => { root.request(Action.lock, 0); }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                if !root.editing: EmptyEditor {
+                    vault-is-empty: root.entry-count == 0;
+                    new => { root.request(Action.new, 0); }
+                }
+                if root.editing: Editor {
+                    is-new: root.selected < 0;
+                    dirty: root.dirty;
+                    message-shown: root.status != "";
+                    error: root.dialog == Dialog.none ? root.error : "";
+                    saved-title: root.saved-details.title;
+                    details <=> root.details;
+                    password-shown <=> root.password-shown;
+                    save => {
+                        root.activity();
+                        root.save();
+                    }
+                    delete => { root.dialog = Dialog.delete; }
+                    generate => { root.dialog = Dialog.generate; }
+                    copy-username => { root.copy-username(); }
+                    copy-password => { root.copy-password(); }
+                }
+                if root.status != "": Toast {
+                    x: parent.width - self.width - 24px;
+                    y: parent.height - self.height - 22px;
+                    text: root.status;
+                }
+            }
+        }
+        status-timer := Timer {
+            interval: 5s;
+            running: root.status != "";
+            triggered => { root.status = ""; }
+        }
+
+        if root.dialog == Dialog.unsaved: UnsavedDialog {
+            entry-title: root.details.title;
+            error: root.error;
+            cancel => { root.dialog = Dialog.none; }
+            discard => {
+                root.dialog = Dialog.none;
+                root.perform(root.pending, root.pending-index);
+            }
+            save => {
+                if (root.save()) {
+                    root.dialog = Dialog.none;
+                    root.perform(root.pending, root.pending-index);
+                }
+            }
+        }
+        if root.dialog == Dialog.delete: DeleteDialog {
+            entry-title: root.saved-details.title;
+            cancel => { root.dialog = Dialog.none; }
+            delete => {
+                root.dialog = Dialog.none;
+                root.delete();
+            }
+        }
+        if root.dialog == Dialog.generate: GenerateDialog {
+            generate(length, symbols) => {
+                root.activity();
+                return root.generate(length, symbols);
+            }
+            cancel => { root.dialog = Dialog.none; }
+            use(password) => {
+                root.details.password = password;
+                root.dialog = Dialog.none;
+            }
+        }
+        if root.dialog == Dialog.add-key-file: AddKeyFileDialog {
+            busy: root.busy;
+            error: root.error;
+            key-path <=> root.key-path;
+            cancel => { root.dialog = Dialog.none; }
+            choose => { root.choose-key-file(true); }
+            add(password) => { root.add-key-file(password); }
+        }
+        if root.dialog == Dialog.backup: BackupDialog {
+            key-path: root.key-path;
+            replaced: root.key-file-replaced;
+            close => { root.dialog = Dialog.none; }
+        }
+        if root.dialog == Dialog.change-password: ChangePasswordDialog {
+            has-key-file: root.has-key-file;
+            busy: root.busy;
+            error: root.error;
+            cancel => { root.dialog = Dialog.none; }
+            change(current, password, repeated) => { root.change-password(current, password, repeated); }
+        }
+    }
+}

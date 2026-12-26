@@ -1,0 +1,130 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 tests and builds the program on all three systems, and
+# publishes the result as a release on GitHub. Starting the workflow by hand only tests and
+# builds: the files are then attached to the workflow run.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: "1.97.1"
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - name: windows-x64
+            runner: windows-latest
+            targets: x86_64-pc-windows-msvc
+            # Lets the program run without installing anything else.
+            rustflags: -C target-feature=+crt-static
+          - name: linux-x64
+            # The program only runs on systems that are at least as new as this one.
+            runner: ubuntu-22.04
+            targets: x86_64-unknown-linux-gnu
+          - name: macos-universal
+            # One file for Macs with Apple and Intel processors.
+            runner: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          rustup target add ${{ matrix.targets }}
+
+      - name: Check that the tag matches the version in Cargo.toml
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the version in Cargo.toml is $version."
+            exit 1
+          fi
+
+      - name: Install libraries for Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes pkg-config libfontconfig-dev fonts-dejavu-core
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: |
+          for target in ${{ matrix.targets }}; do
+            cargo build --release --locked --target "$target"
+          done
+
+      - name: Pack
+        run: |
+          folder="ntruplus-vault-${GITHUB_REF_NAME//\//-}-${{ matrix.name }}"
+          mkdir -p "release/$folder"
+          cp -r LICENSE LICENSE-NTRUPLUS readme.md documentation "release/$folder/"
+          case "$RUNNER_OS" in
+            Windows)
+              cp target/${{ matrix.targets }}/release/ntruplus-vault.exe "release/$folder/"
+              cd release
+              7z a "$folder.zip" "$folder"
+              ;;
+            Linux)
+              cp target/${{ matrix.targets }}/release/ntruplus-vault "release/$folder/"
+              tar -czf "release/$folder.tar.gz" -C release "$folder"
+              ;;
+            macOS)
+              lipo -create target/*-apple-darwin/release/ntruplus-vault \
+                -output "release/$folder/ntruplus-vault"
+              tar -czf "release/$folder.tar.gz" -C release "$folder"
+              ;;
+          esac
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            release/*.zip
+            release/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Publish
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files
+          sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

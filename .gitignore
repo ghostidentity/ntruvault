@@ -1,0 +1,20 @@
+/target
+
+# Settings and notes of this computer
+/.vscode/
+/Agents.md
+
+# Keys, encrypted files and vaults
+*.pk
+*.sk
+*.ct
+*.bin
+*.key
+*.keypath
+*.new
+
+# Temporary files, kept off drive C
+/.tmp/
+
+# Release made by the Makefile
+/dist/

@@ -1,0 +1,198 @@
+import { Button, LineEdit, Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+// Texts of the program's own components that depend on the entries.
+export global Entries {
+    // The first letter of a title, and which of the colors in `Theme.tints` it gets.
+    pure callback initial(string) -> string;
+    pure callback tint(string) -> int;
+}
+
+export component Heading inherits Text {
+    color: Theme.text;
+    font-size: 1.45rem;
+    font-weight: 600;
+}
+
+export component Hint inherits Text {
+    color: Theme.text-secondary;
+    wrap: word-wrap;
+}
+
+export component ErrorText inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 8px;
+    VerticalLayout {
+        alignment: start;
+        Image {
+            source: @image-url("images/alert.svg");
+            colorize: Theme.danger;
+            width: 18px;
+            height: 18px;
+        }
+    }
+    Text {
+        text: root.text;
+        color: Theme.danger;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-color: Theme.line;
+    border-width: 1px;
+    border-radius: 12px;
+}
+
+// A label above its input field.
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    spacing: 6px;
+    horizontal-stretch: 1;
+    Text {
+        text: root.label;
+        color: Theme.text-secondary;
+        font-size: 0.86rem;
+    }
+    @children
+}
+
+// While it has the focus, the field shows an eye that reveals the password.
+export component PasswordField inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in-out property <string> text;
+    callback accepted;
+    public function start-typing() {
+        input.focus();
+    }
+    Field {
+        label: root.label;
+        input := LineEdit {
+            input-type: InputType.password;
+            accessible-label: root.label;
+            enabled: root.enabled;
+            text <=> root.text;
+            accepted => { root.accepted(); }
+        }
+    }
+}
+
+// Where the key file is, or where a new one is saved.
+export component KeyFileField inherits Field {
+    in property <bool> enabled: true;
+    in-out property <string> path;
+    callback choose();
+    callback accepted();
+    label: "Key file";
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            horizontal-stretch: 1;
+            accessible-label: root.label;
+            enabled: root.enabled;
+            text <=> root.path;
+            accepted => { root.accepted(); }
+        }
+        Button {
+            text: "Choose…";
+            enabled: root.enabled;
+            clicked => { root.choose(); }
+        }
+    }
+}
+
+export component IconButton inherits Button {
+    // Shown as a tooltip, and read by screen readers.
+    in property <string> label;
+    accessible-label: root.label;
+    colorize-icon: true;
+    icon-size: 18px;
+    // Its place stays empty while there is nothing to do.
+    opacity: self.enabled ? 1 : 0;
+    Tooltip { text: @markdown("\{root.label}"); }
+}
+
+// The first letter of an entry in its color.
+export component Avatar inherits Rectangle {
+    in property <string> title;
+    in property <length> size: 36px;
+    width: self.size;
+    height: self.size;
+    border-radius: self.size * 0.28;
+    background: Theme.tints[Entries.tint(root.title)];
+    Text {
+        text: Entries.initial(root.title);
+        color: #ffffff;
+        font-size: root.size * 0.45;
+        font-weight: 600;
+        accessible-role: none;
+    }
+}
+
+export component Toast inherits Rectangle {
+    in property <string> text;
+    property <float> shown: 0;
+    init => { self.shown = 1; }
+    animate shown { duration: 180ms; easing: ease-out; }
+    opacity: self.shown;
+    width: layout.preferred-width;
+    height: 40px;
+    border-radius: self.height / 2;
+    background: Theme.toast;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: Theme.shadow;
+    layout := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 18px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("images/check.svg");
+                colorize: Theme.toast-text;
+                width: 18px;
+                height: 18px;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.toast-text;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Covers the window, so that nothing behind the dialog can be clicked.
+export component DialogFrame inherits Rectangle {
+    in property <string> title;
+    property <float> shown: 0;
+    init => { self.shown = 1; }
+    animate shown { duration: 150ms; easing: ease-out; }
+    opacity: self.shown;
+    background: #0b0f1a80;
+    TouchArea { }
+    Card {
+        width: min(432px, root.width - 32px);
+        height: min(content.preferred-height, root.height - 32px);
+        y: (parent.height - self.height) / 2 + (1 - root.shown) * 12px;
+        background: Theme.dialog;
+        border-radius: 16px;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.shadow;
+        content := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Heading {
+                text: root.title;
+                font-size: 1.3rem;
+                wrap: word-wrap;
+            }
+            @children
+        }
+    }
+}

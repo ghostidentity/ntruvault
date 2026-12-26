@@ -1,0 +1,208 @@
+import { Button, CheckBox, ProgressIndicator, Slider } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Card, DialogFrame, ErrorText, Hint, KeyFileField, PasswordField } from "widgets.slint";
+
+component Buttons inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: end;
+    padding-top: 8px;
+}
+
+export component UnsavedDialog inherits DialogFrame {
+    in property <string> entry-title;
+    in property <string> error;
+    callback cancel();
+    callback discard();
+    callback save();
+    title: "Save your changes?";
+    Hint {
+        text: root.entry-title == "" ? "This entry has unsaved changes." : "“" + root.entry-title + "” has unsaved changes.";
+    }
+    if root.error != "": ErrorText { text: root.error; }
+    Buttons {
+        Button { text: "Cancel"; clicked => { root.cancel(); } }
+        Button { text: "Discard"; clicked => { root.discard(); } }
+        Button { primary: true; text: "Save"; clicked => { root.save(); } }
+    }
+}
+
+export component DeleteDialog inherits DialogFrame {
+    in property <string> entry-title;
+    callback cancel();
+    callback delete();
+    title: "Delete “" + root.entry-title + "”?";
+    Hint { text: "This cannot be undone."; }
+    Buttons {
+        Button { text: "Cancel"; clicked => { root.cancel(); } }
+        Button { text: "Delete"; clicked => { root.delete(); } }
+    }
+}
+
+export component GenerateDialog inherits DialogFrame {
+    property <string> password;
+    callback generate(int, bool) -> string;
+    callback cancel();
+    callback use(string);
+    function renew() {
+        self.password = root.generate(round(length-slider.value), symbols-box.checked);
+    }
+    init => { self.renew(); }
+    title: "Generate a password";
+    Card {
+        height: 76px;
+        background: Theme.accent-soft;
+        border-width: 0px;
+        Text {
+            width: parent.width - 32px;
+            text: root.password;
+            color: Theme.text;
+            font-family: "Consolas";
+            font-size: 1.15rem;
+            wrap: char-wrap;
+            horizontal-alignment: center;
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        Text {
+            width: 72px;
+            vertical-alignment: center;
+            color: Theme.text;
+            text: "Length: " + round(length-slider.value);
+        }
+        length-slider := Slider {
+            minimum: 8;
+            maximum: 64;
+            step: 1;
+            value: 20;
+            changed(value) => { root.renew(); }
+        }
+    }
+    symbols-box := CheckBox {
+        text: "Symbols, such as # and ?";
+        checked: true;
+        toggled => { root.renew(); }
+    }
+    Buttons {
+        Button { text: "Cancel"; clicked => { root.cancel(); } }
+        Button { text: "Another one"; clicked => { root.renew(); } }
+        Button { primary: true; text: "Use"; clicked => { root.use(root.password); } }
+    }
+}
+
+// Shows that a password is being processed. Always takes up its space, so that nothing moves.
+component Progress inherits HorizontalLayout {
+    in property <bool> busy;
+    height: 4px;
+    if root.busy: ProgressIndicator { indeterminate: true; }
+}
+
+export component AddKeyFileDialog inherits DialogFrame {
+    in property <bool> busy;
+    in property <string> error;
+    in-out property <string> key-path;
+    property <string> password;
+    callback cancel();
+    callback choose();
+    callback add(string);
+    function submit() {
+        if (!root.busy) {
+            root.add(self.password);
+        }
+    }
+    title: "Add a key file";
+    Hint { text: "The keys of the vault move into a file of their own. From then on, you need this file and the master password to unlock the vault. Keep it in another place than the vault, such as on a USB stick."; }
+    KeyFileField {
+        enabled: !root.busy;
+        path <=> root.key-path;
+        choose => { root.choose(); }
+        accepted => { root.submit(); }
+    }
+    PasswordField {
+        label: "Master password";
+        text <=> root.password;
+        enabled: !root.busy;
+        accepted => { root.submit(); }
+    }
+    Hint { text: "Older copies of the vault file still open without the key file, so delete them."; }
+    if root.error != "": ErrorText { text: root.error; }
+    Progress { busy: root.busy; }
+    Buttons {
+        padding-top: 0px;
+        Button { text: "Cancel"; enabled: !root.busy; clicked => { root.cancel(); } }
+        Button { primary: true; text: "Add"; enabled: !root.busy; clicked => { root.submit(); } }
+    }
+}
+
+// Shown whenever there is a new key file.
+export component BackupDialog inherits DialogFrame {
+    in property <string> key-path;
+    // Whether there was another key file before.
+    in property <bool> replaced;
+    callback close();
+    title: "Make a backup of your key file";
+    Card {
+        height: path-text.preferred-height + 24px;
+        background: Theme.accent-soft;
+        border-width: 0px;
+        path-text := Text {
+            width: parent.width - 24px;
+            text: root.key-path;
+            color: Theme.text;
+            wrap: char-wrap;
+        }
+    }
+    Hint { text: "Copy this file to a second safe place. If you lose it, nobody can open your vault, even with the master password."; }
+    if root.replaced: Hint { text: "Older copies of the key file do not work any more."; }
+    Buttons {
+        Button { primary: true; text: "Understood"; clicked => { root.close(); } }
+    }
+}
+
+export component ChangePasswordDialog inherits DialogFrame {
+    in property <bool> has-key-file;
+    in property <bool> busy;
+    in property <string> error;
+    property <string> current;
+    property <string> password;
+    property <string> repeated;
+    callback cancel();
+    callback change(string, string, string);
+    function submit() {
+        if (!root.busy) {
+            root.change(self.current, self.password, self.repeated);
+        }
+    }
+    init => { current-field.start-typing(); }
+    title: "Change the master password";
+    current-field := PasswordField {
+        label: "Current password";
+        text <=> root.current;
+        enabled: !root.busy;
+        accepted => { root.submit(); }
+    }
+    PasswordField {
+        label: "New password";
+        text <=> root.password;
+        enabled: !root.busy;
+        accepted => { root.submit(); }
+    }
+    PasswordField {
+        label: "Repeat the new password";
+        text <=> root.repeated;
+        enabled: !root.busy;
+        accepted => { root.submit(); }
+    }
+    Hint {
+        text: root.has-key-file
+            ? "This also replaces the key file. Copies of both files that you made before still open with the current password."
+            : "Copies of the vault file that you made before still open with the current password.";
+    }
+    if root.error != "": ErrorText { text: root.error; }
+    Progress { busy: root.busy; }
+    Buttons {
+        padding-top: 0px;
+        Button { text: "Cancel"; enabled: !root.busy; clicked => { root.cancel(); } }
+        Button { primary: true; text: "Change"; enabled: !root.busy; clicked => { root.submit(); } }
+    }
+}

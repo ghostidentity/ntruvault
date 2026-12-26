@@ -1,0 +1,142 @@
+import { Button, ProgressIndicator } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Card, ErrorText, Heading, Hint, KeyFileField, PasswordField } from "widgets.slint";
+
+// The screen that creates or unlocks the vault.
+export component StartScreen inherits Rectangle {
+    in property <bool> creating;
+    in property <bool> busy;
+    in property <string> error;
+    in property <string> vault-path;
+    // Whether the vault can only be unlocked with a key file.
+    in property <bool> needs-key-file;
+    in-out property <string> key-path;
+    property <string> password;
+    property <string> repeated;
+    property <bool> focus-repeat;
+    callback create(string, string);
+    callback unlock(string);
+    // Asks for a new key file if true, and for an existing one otherwise.
+    callback choose-key-file(bool);
+
+    function submit() {
+        if (!root.busy) {
+            if (root.creating) {
+                root.create(root.password, root.repeated);
+            } else {
+                root.unlock(root.password);
+            }
+        }
+    }
+
+    init => { password-field.start-typing(); }
+    background: Theme.page;
+
+    Rectangle {
+        background: @radial-gradient(circle, Theme.accent-soft 0%, transparent 100%);
+    }
+
+    Card {
+        width: min(420px, root.width - 32px);
+        height: content.preferred-height;
+        border-radius: 16px;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.shadow;
+        content := VerticalLayout {
+            padding: 32px;
+            spacing: 16px;
+            HorizontalLayout {
+                alignment: center;
+                Image {
+                    source: @image-url("images/logo.svg");
+                    width: root.creating ? 40px : 64px;
+                    height: self.width;
+                }
+            }
+            VerticalLayout {
+                spacing: 8px;
+                Heading {
+                    horizontal-alignment: center;
+                    text: root.creating ? "Create your vault" : "Unlock your vault";
+                }
+                Hint {
+                    horizontal-alignment: center;
+                    text: root.creating
+                        ? "The master password protects everything in the vault. Four or more random words are a good choice. If you forget it, nobody can recover your passwords."
+                        : root.needs-key-file ? "Choose your key file and enter your master password."
+                        : "Enter your master password to continue.";
+                }
+            }
+            if !root.creating && root.needs-key-file: KeyFileField {
+                enabled: !root.busy;
+                path <=> root.key-path;
+                choose => { root.choose-key-file(false); }
+                accepted => { root.submit(); }
+            }
+            password-field := PasswordField {
+                label: "Master password";
+                text <=> root.password;
+                enabled: !root.busy;
+                accepted => {
+                    if (root.creating && root.repeated == "") {
+                        root.focus-repeat = !root.focus-repeat;
+                    } else {
+                        root.submit();
+                    }
+                }
+            }
+            if root.creating: PasswordField {
+                property <bool> focus-requested: root.focus-repeat;
+                changed focus-requested => { self.start-typing(); }
+                label: "Repeat the master password";
+                text <=> root.repeated;
+                enabled: !root.busy;
+                accepted => { root.submit(); }
+            }
+            if root.creating: VerticalLayout {
+                spacing: 8px;
+                KeyFileField {
+                    enabled: !root.busy;
+                    path <=> root.key-path;
+                    choose => { root.choose-key-file(true); }
+                    accepted => { root.submit(); }
+                }
+                Hint {
+                    font-size: 0.86rem;
+                    text: "You need this file and the password to unlock the vault. Keep it in another place than the vault, such as on a USB stick.";
+                }
+            }
+            if root.error != "": ErrorText { text: root.error; }
+            VerticalLayout {
+                padding-top: root.creating ? 0px : 8px;
+                spacing: 8px;
+                Button {
+                    height: 40px;
+                    primary: true;
+                    text: root.creating
+                        ? (root.busy ? "Creating your vault…" : "Create vault")
+                        : (root.busy ? "Unlocking…" : "Unlock");
+                    enabled: !root.busy && root.password != "";
+                    clicked => { root.submit(); }
+                }
+                // Always takes up its space, so that nothing moves.
+                HorizontalLayout {
+                    height: 4px;
+                    if root.busy: ProgressIndicator { indeterminate: true; }
+                }
+            }
+        }
+    }
+
+    Hint {
+        x: 24px;
+        y: parent.height - self.height - 16px;
+        width: parent.width - 48px;
+        font-size: 0.8rem;
+        horizontal-alignment: center;
+        wrap: no-wrap;
+        overflow: elide;
+        text: root.vault-path;
+    }
+}

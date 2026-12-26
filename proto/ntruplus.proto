@@ -1,0 +1,64 @@
+// The formats of the vault file and the key file.
+syntax = "proto3";
+
+package ntruplus;
+
+message SignedEnvelope {
+  // A serialized Envelope. It is stored as bytes, because the signature covers exactly
+  // these bytes.
+  bytes envelope = 1;
+  // ML-DSA-87 signature of `envelope`. It is checked before anything is decrypted.
+  bytes signature = 2;
+}
+
+message Envelope {
+  uint32 version = 1;
+  // NTRU+1152 ciphertext, from which the secret key recovers the AES key.
+  bytes encapsulated_key = 2;
+  // AES-256-GCM ciphertext, followed by its tag.
+  bytes encrypted_data = 3;
+}
+
+// Only ever stored in encrypted form, as ProtectedKeys.
+message SecretKeys {
+  // NTRU+1152 secret key.
+  bytes encryption_key = 1;
+  // ML-DSA-87 seed.
+  bytes signing_key = 2;
+}
+
+// Secret keys that are encrypted with a password.
+message ProtectedKeys {
+  uint32 version = 1;
+  // Argon2id salt.
+  bytes salt = 2;
+  // SecretKeys, encrypted with AES-256-GCM, followed by the tag.
+  bytes encrypted_keys = 3;
+}
+
+// The password vault, vault.bin.
+message VaultFile {
+  // Only in vaults from version 0.2.0 that have no key file. For these, this file and the
+  // master password are all that is needed to open the vault.
+  ProtectedKeys keys = 1;
+  // Contains an encrypted Vault.
+  SignedEnvelope vault = 2;
+}
+
+// The key file, vault.key. It holds the keys of a vault, so that they can be kept in another
+// place than the vault file.
+message KeyFile {
+  ProtectedKeys keys = 1;
+}
+
+message Vault {
+  repeated Entry entries = 1;
+}
+
+message Entry {
+  string title = 1;
+  string username = 2;
+  string password = 3;
+  string website = 4;
+  string notes = 5;
+}
