@@ -39,6 +39,12 @@ of them to open your vault, and nobody can recover them for you.
 | [Data security](documentation/data_security.md) | How your passwords are protected, and what the vault can't protect against |
 | [Architectural design](documentation/architectural_design.md) | How the code is organized, the file format, and how to publish a release |
 
+## Reporting a security problem
+
+Please don't open a public issue. The
+[security policy](https://github.com/ghostidentity/ntruvault/security/policy) explains how to report
+it privately.
+
 ## Author
 
 Created by **Mark Tagab**.
