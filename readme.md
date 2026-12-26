@@ -11,6 +11,7 @@ on your own computer, and uses cryptography that is designed to resist quantum c
 
 - Stores user names, passwords, websites and notes behind one master password.
 - Keeps the keys of the vault in a separate key file, for example on a USB stick.
+- Encrypts the key file with the master password, so that nobody can use it without the password.
 - Finds entries while you type, and generates random passwords.
 - Refuses to open a vault file that somebody modified.
 - Locks itself after 5 minutes without activity.
@@ -36,7 +37,7 @@ of them to open your vault, and nobody can recover them for you.
 |---|---|
 | [Install instructions](documentation/install_instruction.md) | Installing, updating, backups, and building the program yourself |
 | [Data security](documentation/data_security.md) | How your passwords are protected, and what the vault can't protect against |
-| [Architectural design](documentation/architecutural_design.md) | How the code is organized, the file format, and how to publish a release |
+| [Architectural design](documentation/architectural_design.md) | How the code is organized, the file format, and how to publish a release |
 
 ## Author
 

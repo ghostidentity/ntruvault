@@ -14,7 +14,7 @@ ui/                    what the window looks like
 src/gui/               reacts to the user, and holds the unlocked vault
  ├──► src/services/      cryptography and the vault, without any file access
  │     └──► src/models/    data types and sizes
- └──► src/repositories/  reads and writes the vault file
+ └──► src/repositories/  reads and writes the vault file and the key file
 ```
 
 Services and repositories don't know each other. Only `gui` uses both.
@@ -114,11 +114,11 @@ cargo test -- --ignored
 
 1. Change `version` in [Cargo.toml](../Cargo.toml), and run `cargo check` to update `Cargo.lock`.
 2. Commit both files and push them.
-3. Push a tag with the same version:
+3. Push a tag with the same version. For version 1.2.3, that is:
 
    ```
-   git tag v0.3.0
-   git push origin v0.3.0
+   git tag v1.2.3
+   git push origin v1.2.3
    ```
 
 GitHub then runs [release.yml](../.github/workflows/release.yml). It tests and builds the program for

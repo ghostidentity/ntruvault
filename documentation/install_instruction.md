@@ -41,12 +41,13 @@ least as new as Ubuntu 22.04.
 
 ## 3. Create your vault
 
-Choose a master password with at least 8 characters. Four or more random words are a good choice,
-because they are hard to guess and easy to remember.
+1. Choose a master password with at least 8 characters, and enter it twice. Four or more random words
+   are a good choice, because they are hard to guess and easy to remember.
+2. Click **Choose** and save the key file, `vault.key`, in another place than the vault, such as on a
+   USB stick. You can also type the location.
+3. Click **Create vault**, and make a backup of the key file.
 
-Then click **Choose** and save the key file, `vault.key`, in another place than the vault, such as on
-a USB stick. You can also type the location. To unlock the vault, you need this file and the master
-password.
+To unlock the vault, you need the key file and the master password. One of them is not enough.
 
 > [!IMPORTANT]
 > If you lose the key file or forget the master password, your passwords are lost. There is no way
@@ -62,6 +63,11 @@ password.
 
 - **Back up both files,** but not in the same place. Copy `vault.bin` again after you change
   something, and `vault.key` after you change the master password.
+- **Use a USB stick:** you only need it to unlock the vault and to change the master password. If the
+  program doesn't find the key file, the stick may have another drive letter. Click **Choose** and
+  select the file again.
+- **If you lose the key file,** nobody can use it without your master password. Take your backup of
+  it, and change the master password to get a new key file.
 - **Move to another computer:** install the program there, and copy `vault.bin` into its folder.
   Choose the key file when you unlock the vault.
 - **Vaults from version 0.2.0** have no key file, and still open with only the master password. To
@@ -100,7 +106,8 @@ cargo test
 cargo build --release
 ```
 
-The program is now in `target/release`. **Copy it to another folder before you use it.** Otherwise
-your vault is saved in `target`, and `cargo clean` deletes everything in there.
+The second command takes several minutes. The program is then in `target/release`. **Copy it to
+another folder before you use it.** Otherwise your vault is saved in `target`, and `cargo clean`
+deletes everything in there.
 
 On Windows, you can also run `make`. It runs the tests and puts the program into `dist/windows`.
